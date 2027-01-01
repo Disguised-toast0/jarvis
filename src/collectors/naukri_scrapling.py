@@ -202,16 +202,19 @@ def _html_from_page(page: object) -> str:
 
 def _fetch_html(url: str) -> str:
     try:
-        from scrapling.fetchers import DynamicFetcher, StealthyFetcher  # type: ignore[import-not-found]
+        from scrapling.fetchers import Fetcher, StealthyFetcher  # type: ignore[import-not-found]
     except ImportError as exc:
         raise CollectorError(
             "scrapling is not installed. Run: pip install 'scrapling[fetchers]'"
         ) from exc
 
     last_err: Exception | None = None
-    for fetcher in (StealthyFetcher, DynamicFetcher):
+    for fn in (
+        lambda: StealthyFetcher.fetch(url, headless=True, network_idle=True),
+        lambda: Fetcher.get(url, stealthy_headers=True, follow_redirects=True),
+    ):
         try:
-            page = fetcher.fetch(url, headless=True, network_idle=True)
+            page = fn()
             html = _html_from_page(page)
             if html:
                 return html

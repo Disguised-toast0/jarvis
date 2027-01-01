@@ -52,25 +52,26 @@ def _inject_styles() -> None:
             line-height: 1.2;
         }
         .jr-card-links {
-            font-size: 0.84rem;
-            margin: 0.25rem 0 0.15rem 0;
+            font-size: 0.96rem;
+            font-weight: 600;
+            margin: 0.45rem 0 0.75rem 0;
         }
         .jr-card-links a {
-            color: #e2e8f0;
+            color: #f1f5f9;
             text-decoration: underline;
             text-decoration-color: rgba(148, 163, 184, 0.55);
-            text-underline-offset: 2px;
+            text-underline-offset: 3px;
         }
         .jr-card-links a:hover { color: #ffffff; }
-        .jr-card-links .jr-sep { color: #64748b; margin: 0 0.45rem; }
+        .jr-card-links .jr-sep { color: #64748b; margin: 0 0.55rem; font-weight: 400; }
         div[data-testid="stVerticalBlockBorderWrapper"] button[kind="secondary"] {
-            background: #27272a !important;
-            color: #f4f4f5 !important;
-            border: 1px solid #3f3f46 !important;
+            background: rgba(16, 185, 129, 0.13) !important;
+            color: #d1fae5 !important;
+            border: 1px solid rgba(16, 185, 129, 0.30) !important;
         }
         div[data-testid="stVerticalBlockBorderWrapper"] button[kind="secondary"]:hover {
-            background: #3f3f46 !important;
-            border-color: #52525b !important;
+            background: rgba(16, 185, 129, 0.22) !important;
+            border-color: rgba(16, 185, 129, 0.45) !important;
         }
         div[data-testid="stVerticalBlockBorderWrapper"] button[key^="skip_"] {
             background: #18181b !important;
@@ -420,7 +421,7 @@ def _job_card(conn, row, cutoff: int, *, allow_actions: bool = False, show_appli
         badges.append(f"<span class='jr-badge'>{escape(str(salary))}</span>")
 
     matched = [str(x) for x in (payload.get("matched_skills") or []) if x][:8]
-    headline = f"<span class='jr-title'>{escape(str(row['company']))}</span>"
+    headline = f"<span class='jr-title'>[{escape(str(row['company']))}]</span>"
     headline += f" <span style='color:#64748b;font-weight:400;'>&middot;</span> <span style='font-size:1.02rem;font-weight:600;color:#e2e8f0;'>{escape(str(row['title']))}</span>"
     if matched:
         headline += f" <span style='color:#64748b;'>&mdash;</span> <span style='font-size:0.88rem;font-weight:400;color:#a1a1aa;'>{escape(', '.join(matched))}</span>"
@@ -450,7 +451,7 @@ def _job_card(conn, row, cutoff: int, *, allow_actions: bool = False, show_appli
 
     link_items: list[tuple[str, str]] = []
     if apply_url:
-        link_items.append(("Apply Direct", apply_url))
+        link_items.append(("↗ Apply Direct", apply_url))
     if listing_url and listing_url != apply_url:
         link_items.append(("Listing", listing_url))
     if company_url:

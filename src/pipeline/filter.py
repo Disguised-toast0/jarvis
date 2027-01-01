@@ -81,14 +81,17 @@ def run_filter(conn, filters: dict) -> dict[str, int]:
     passed = 0
     rejected = 0
     reasons: dict[str, int] = {}
+    updates: list[tuple[int, str]] = []
     for row in rows:
         ok, reason = evaluate(dict(row), filters)
         if ok:
             passed += 1
             continue
         reason_text = reason or "filtered"
-        db.set_status(conn, row["id"], "filtered", reject_reason=reason_text)
+        updates.append((int(row["id"]), reason_text))
         rejected += 1
         key = reason_text.split(":")[0]
         reasons[key] = reasons.get(key, 0) + 1
+    if updates:
+        db.bulk_set_filtered(conn, updates)
     return {"passed": passed, "rejected": rejected, "reasons": reasons}

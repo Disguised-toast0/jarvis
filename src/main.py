@@ -96,11 +96,14 @@ def _collect(conn, source: str | None = None) -> dict[str, int]:
         return totals
 
     if source in (None, "greenhouse", "lever", "ashby"):
+        filters_cfg = _load_optional_yaml("filters.yaml")
         board_fetchers = {
             "greenhouse": greenhouse.fetch_jobs,
             "lever": lever.fetch_jobs,
             "ashby": ashby.fetch_jobs,
         }
+        collected_board_jobs = []
+        skipped_pre_filter = 0
         for entry in config.get("companies") or []:
             if not isinstance(entry, dict):
                 continue
@@ -122,14 +125,29 @@ def _collect(conn, source: str | None = None) -> dict[str, int]:
                 print(f"[collect] {name} ({entry_source}): ERROR {exc}")
                 totals["errors"] += 1
                 continue
-            result = dedupe.persist_new_jobs(conn, jobs)
             totals["boards"] += 1
+            matching = []
+            for job in jobs:
+                ok, _ = filter_pipeline.evaluate(job.model_dump(), filters_cfg)
+                if ok:
+                    matching.append(job)
+                else:
+                    skipped_pre_filter += 1
+            collected_board_jobs.extend(matching)
+            print(
+                f"[collect] {name} ({entry_source}): {len(jobs)} fetched, "
+                f"{len(matching)} matched filters"
+            )
+        if collected_board_jobs:
+            result = dedupe.persist_new_jobs(conn, collected_board_jobs)
             totals["inserted"] += result["inserted"]
             totals["duplicates"] += result["duplicates"]
             print(
-                f"[collect] {name} ({entry_source}): {len(jobs)} fetched, "
-                f"{result['inserted']} new, {result['duplicates']} duplicate(s)"
+                f"[collect] boards batch saved: {result['inserted']} new, "
+                f"{result['duplicates']} duplicate(s), {skipped_pre_filter} skipped pre-filter"
             )
+        else:
+            print(f"[collect] boards: 0 matched filters ({skipped_pre_filter} skipped pre-filter)")
 
     if source in (None, "linkedin", "naukri"):
         search_cfg = _load_optional_yaml("search.yaml")
@@ -263,23 +281,47 @@ def cmd_score(args, conn) -> None:
     _print_score_results(result["results"])
 
 
+def _pending_count(conn) -> int:
+    counts = db.status_counts(conn)
+    return int(counts.get(Status.SCORED.value, 0) + counts.get(Status.APPROVED.value, 0))
+
+
 def cmd_run(args, conn) -> None:
     if args.source is not None:
         _collect(conn, source=args.source)
         cmd_filter(args, conn)
         cmd_score(args, conn)
         return
-    # Fast sources first (Email + Greenhouse/Lever/Ashby), then immediately
-    # filter/score/rank so results appear in the dashboard right away.
-    for fast_source in ("email", "greenhouse", "lever", "ashby"):
+    target = max(1, int(getattr(args, "target", 30) or 30))
+    # 1. Email alerts FIRST (LinkedIn & Naukri alerts matched to your profile).
+    _collect(conn, source="email")
+    # 2. Fast ATS APIs (Greenhouse / Lever / Ashby) — pre-filtered in memory & batch saved!
+    for fast_source in ("greenhouse", "lever", "ashby"):
         _collect(conn, source=fast_source)
     cmd_filter(args, conn)
     cmd_score(args, conn)
-    # Then slower browser scrapers, followed by a final filter/score/rank pass.
-    for slow_source in ("linkedin", "naukri"):
+
+    # 3. Stop early once we have enough pending jobs!
+    pending = _pending_count(conn)
+    if pending >= target:
+        print(f"[run] reached target ({pending} >= {target} pending jobs); skipping slow browser scrapers")
+        return
+
+    # 4. Run Naukri then LinkedIn only if we still need more jobs.
+    for slow_source in ("naukri", "linkedin"):
+        if _pending_count(conn) >= target:
+            print(f"[run] reached target ({target} pending jobs); stopping early")
+            break
         _collect(conn, source=slow_source)
-    cmd_filter(args, conn)
-    cmd_score(args, conn)
+        cmd_filter(args, conn)
+        cmd_score(args, conn)
+
+
+def cmd_reset_db(args, conn) -> None:
+    if not args.yes:
+        raise SystemExit("Refusing to reset DB without --yes flag.")
+    db.reset_db(conn)
+    print("[reset-db] cleared all jobs, processed emails, drafts, and LLM logs.")
 
 
 def cmd_list(args, conn) -> None:
@@ -395,9 +437,14 @@ def build_parser() -> argparse.ArgumentParser:
         choices=["greenhouse", "lever", "ashby", "email", "linkedin", "naukri"],
         default=None,
     )
-    p_run.add_argument("--limit", type=int, default=50)
+    p_run.add_argument("--limit", type=int, default=30)
+    p_run.add_argument("--target", type=int, default=30, help="stop once this many pending jobs exist (default: 30)")
     p_run.add_argument("--offline", action="store_true", help="force heuristic scoring")
     p_run.set_defaults(func=cmd_run)
+
+    p_reset = sub.add_parser("reset-db", help="delete all rows in the database to start fresh")
+    p_reset.add_argument("--yes", action="store_true", help="confirm deleting all stored data")
+    p_reset.set_defaults(func=cmd_reset_db)
 
     p_list = sub.add_parser("list", help="list jobs in the database")
     p_list.add_argument("--status", choices=[s.value for s in Status], default=None)

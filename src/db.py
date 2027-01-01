@@ -186,6 +186,38 @@ class TursoConnection:
                 self._reconnect()
         raise last_exc  # pragma: no cover
 
+    def batch(self, statements: list[tuple[str, list[Any]]]) -> None:
+        import time
+
+        if not statements:
+            return
+        chunk_size = 50
+        for i in range(0, len(statements), chunk_size):
+            chunk = statements[i : i + chunk_size]
+            last_exc: Exception | None = None
+            for attempt in range(3):
+                try:
+                    self._client.batch(chunk)
+                    break
+                except Exception as exc:
+                    last_exc = exc
+                    name = type(exc).__name__
+                    msg = str(exc).lower()
+                    transient = name in {
+                        "ServerDisconnectedError",
+                        "ClientConnectorError",
+                        "ClientOSError",
+                        "TimeoutError",
+                        "ConnectionResetError",
+                    } or "server disconnected" in msg or "connection reset" in msg
+                    if not transient or attempt == 2:
+                        raise
+                    time.sleep(0.5 * (attempt + 1))
+                    self._reconnect()
+            else:
+                if last_exc:
+                    raise last_exc
+
     def executescript(self, script: str) -> None:
         for statement in script.split(";"):
             cleaned = statement.strip()
@@ -262,6 +294,122 @@ def get_conn(path: str | Path | None = None, *, check_same_thread: bool = True) 
     _migrate(conn)
     conn.commit()
     return conn
+
+
+def _exec_batch(conn: Any, statements: list[tuple[str, list[Any]]]) -> None:
+    if not statements:
+        return
+    if isinstance(conn, TursoConnection):
+        conn.batch(statements)
+    else:
+        for sql, params in statements:
+            conn.execute(sql, params)
+        conn.commit()
+
+
+def load_existing_keys(conn: Any) -> tuple[set[str], set[str], set[str]]:
+    """Fetch all existing dedupe keys in a single query."""
+    rows = conn.execute("SELECT source, source_id, url, content_hash FROM jobs").fetchall()
+    source_keys: set[str] = set()
+    urls: set[str] = set()
+    hashes: set[str] = set()
+    for row in rows:
+        source_keys.add(f"{row['source']}:{row['source_id']}")
+        urls.add(str(row["url"]))
+        hashes.add(str(row["content_hash"]))
+    return source_keys, urls, hashes
+
+
+def bulk_insert_jobs(conn: Any, jobs: Iterable[Job]) -> tuple[int, int]:
+    """Insert new jobs in bulk using a single key fetch + batched inserts."""
+    source_keys, urls, hashes = load_existing_keys(conn)
+    sql = """
+        INSERT OR IGNORE INTO jobs (
+            source, source_id, url, apply_url, company_url, company, company_tier,
+            company_rating, title, location, remote, salary, posted_at, applied_at,
+            description, content_hash, fetched_at, status, priority_score
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    """
+    statements: list[tuple[str, list[Any]]] = []
+    duplicates = 0
+    for job in jobs:
+        if not job.content_hash:
+            job.content_hash = fingerprint(job.company, job.title, job.location)
+        skey = f"{job.source}:{job.source_id}"
+        if skey in source_keys or job.url in urls or job.content_hash in hashes:
+            duplicates += 1
+            continue
+        source_keys.add(skey)
+        urls.add(job.url)
+        hashes.add(job.content_hash)
+        statements.append(
+            (
+                sql,
+                [
+                    job.source,
+                    job.source_id,
+                    job.url,
+                    job.apply_url,
+                    job.company_url,
+                    job.company,
+                    job.company_tier or "other",
+                    job.company_rating,
+                    job.title,
+                    job.location or "",
+                    None if job.remote is None else int(bool(job.remote)),
+                    job.salary,
+                    job.posted_at,
+                    job.applied_at,
+                    job.description or "",
+                    job.content_hash,
+                    job.fetched_at or utc_now_iso(),
+                    Status.NEW.value,
+                    int(job.priority_score or 0),
+                ],
+            )
+        )
+    _exec_batch(conn, statements)
+    return len(statements), duplicates
+
+
+def bulk_set_filtered(conn: Any, updates: list[tuple[int, str]]) -> None:
+    statements = [
+        (
+            "UPDATE jobs SET status = ?, reject_reason = ? WHERE id = ?",
+            [Status.FILTERED.value, reason, int(job_id)],
+        )
+        for job_id, reason in updates
+    ]
+    _exec_batch(conn, statements)
+
+
+def bulk_update_rankings(conn: Any, updates: list[tuple[int, str, int]]) -> None:
+    statements = [
+        (
+            "UPDATE jobs SET company_tier = ?, priority_score = ? WHERE id = ?",
+            [tier, int(priority), int(job_id)],
+        )
+        for job_id, tier, priority in updates
+    ]
+    _exec_batch(conn, statements)
+
+
+def load_seen_email_hashes(conn: Any) -> set[str]:
+    rows = conn.execute("SELECT email_hash FROM processed_emails").fetchall()
+    return {str(row["email_hash"]) for row in rows}
+
+
+def reset_db(conn: Any) -> None:
+    """Delete all stored jobs, processed email markers, drafts, and LLM logs."""
+    statements = [
+        ("DELETE FROM drafts", []),
+        ("DELETE FROM applications", []),
+        ("DELETE FROM llm_calls", []),
+        ("DELETE FROM processed_emails", []),
+        ("DELETE FROM jobs", []),
+        ("DELETE FROM meta", []),
+    ]
+    _exec_batch(conn, statements)
 
 
 def insert_job(conn: Any, job: Job) -> bool:

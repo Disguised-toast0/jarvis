@@ -1,5 +1,6 @@
 # Search queries used by Scrapling collectors (LinkedIn & Naukri).
-# Strictly tuned to finish a full GitHub Actions run in ~2-4 minutes.
+# Strictly tuned to finish a full GitHub Actions run in ~1-3 minutes.
+target_new_jobs: 30
 queries:
   - keywords:
       - software engineer

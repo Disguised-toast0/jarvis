@@ -185,8 +185,10 @@ def rank_jobs(
     now: datetime | None = None,
 ) -> dict[str, int]:
     lookup = build_tier_lookup(companies_config, search_config)
-    rows = db.list_jobs(conn, statuses=statuses)
+    target_statuses = list(statuses) if statuses is not None else ["scored", "approved", "applied"]
+    rows = db.list_jobs(conn, statuses=target_statuses)
     counts = {"updated": 0, "mnc": 0, "startup": 0, "other": 0}
+    updates: list[tuple[int, str, int]] = []
     for row in rows:
         item = dict(row)
         tier = classify_company_tier(
@@ -195,12 +197,9 @@ def rank_jobs(
             existing_tier=item.get("company_tier"),
         )
         priority = compute_priority_score(item, company_tier=tier, now=now)
-        db.update_job_ranking(
-            conn,
-            int(item["id"]),
-            company_tier=tier,
-            priority_score=priority,
-        )
+        updates.append((int(item["id"]), tier, priority))
         counts["updated"] += 1
         counts[tier] = counts.get(tier, 0) + 1
+    if updates:
+        db.bulk_update_rankings(conn, updates)
     return counts

@@ -21,6 +21,11 @@ on:
         required: false
         default: false
         type: boolean
+      reset_db:
+        description: "Delete all rows in Turso and start fresh before scraping"
+        required: false
+        default: false
+        type: boolean
   schedule:
     # Daily at 09:00 AM IST (03:30 UTC)
     - cron: "30 3 * * *"
@@ -28,7 +33,7 @@ on:
 jobs:
   scrape:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 8
     env:
       PYTHONUNBUFFERED: "1"
       TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
@@ -64,7 +69,10 @@ jobs:
 
       - name: Collect, filter, score, and rank jobs
         run: |
-          ARGS="run"
+          if [ "${{ inputs.reset_db }}" = "true" ]; then
+            python src/main.py reset-db --yes
+          fi
+          ARGS="run --target 30 --limit 30"
           if [ -n "${{ inputs.source }}" ]; then
             ARGS="$ARGS --source ${{ inputs.source }}"
           fi

@@ -920,6 +920,7 @@ def collect_alert_emails(
             "email alerts are not configured (set ALERT_IMAP_USER and ALERT_IMAP_PASSWORD)"
         )
     messages = fetch_raw_emails(config)
+    seen_hashes = db.load_seen_email_hashes(conn)
     stats = {
         "emails_scanned": 0,
         "emails_skipped": 0,
@@ -929,12 +930,15 @@ def collect_alert_emails(
         "duplicates": 0,
         "no_jobs": 0,
     }
+    all_new_jobs: list[Job] = []
+    processed_meta: list[tuple[str, str, str, str, str, int]] = []
     for uid, raw in messages:
         stats["emails_scanned"] += 1
         digest = email_fingerprint(raw)
-        if db.email_seen(conn, digest):
+        if digest in seen_hashes:
             stats["emails_skipped"] += 1
             continue
+        seen_hashes.add(digest)
         try:
             jobs = parse_alert_email(raw)
         except Exception as exc:
@@ -947,18 +951,21 @@ def collect_alert_emails(
         stats["jobs_found"] += len(jobs)
         if not jobs:
             stats["no_jobs"] += 1
-        for job in jobs:
-            if db.insert_job(conn, job):
-                stats["inserted"] += 1
-            else:
-                stats["duplicates"] += 1
+        all_new_jobs.extend(jobs)
+        processed_meta.append((digest, config.mailbox, uid, subject[:300], sender[:200], len(jobs)))
+
+    if all_new_jobs:
+        inserted, duplicates = db.bulk_insert_jobs(conn, all_new_jobs)
+        stats["inserted"] = inserted
+        stats["duplicates"] = duplicates
+    for digest, mailbox, uid, subject, sender, job_count in processed_meta:
         db.mark_email_processed(
             conn,
             email_hash=digest,
-            mailbox=config.mailbox,
+            mailbox=mailbox,
             uid=uid,
-            subject=subject[:300],
-            sender=sender[:200],
-            job_count=len(jobs),
+            subject=subject,
+            sender=sender,
+            job_count=job_count,
         )
     return stats

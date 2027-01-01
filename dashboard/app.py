@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+from datetime import datetime
 import json
 import os
 import sys
+from html import escape
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -19,7 +21,59 @@ load_dotenv(ROOT / ".env")
 from src import db, profile_store
 from src.models import Status
 
-st.set_page_config(page_title="Job Radar", layout="wide")
+st.set_page_config(page_title="Job Radar", layout="wide", initial_sidebar_state="collapsed")
+
+
+def _inject_styles() -> None:
+    st.markdown(
+        """
+        <style>
+        .block-container { padding-top: 1.25rem; padding-bottom: 2.5rem; max-width: 1120px; }
+        .jr-badge {
+            display: inline-block;
+            padding: 0.18rem 0.55rem;
+            border-radius: 999px;
+            font-size: 0.78rem;
+            font-weight: 600;
+            margin: 0.15rem 0.25rem 0.15rem 0;
+            background: rgba(148, 163, 184, 0.16);
+            color: #e2e8f0;
+            border: 1px solid rgba(148, 163, 184, 0.25);
+        }
+        .jr-mnc { background: rgba(59, 130, 246, 0.20); color: #93c5fd; border-color: rgba(59, 130, 246, 0.45); }
+        .jr-startup { background: rgba(168, 85, 247, 0.20); color: #d8b4fe; border-color: rgba(168, 85, 247, 0.45); }
+        .jr-star { background: rgba(234, 179, 8, 0.18); color: #fde047; border-color: rgba(234, 179, 8, 0.40); }
+        .jr-salary { background: rgba(16, 185, 129, 0.18); color: #6ee7b7; border-color: rgba(16, 185, 129, 0.40); }
+        .jr-score-hi {
+            display: inline-block; padding: 0.25rem 0.7rem; border-radius: 0.6rem;
+            background: rgba(16, 185, 129, 0.20); color: #6ee7b7; font-weight: 700; font-size: 1.05rem;
+            border: 1px solid rgba(16, 185, 129, 0.45);
+        }
+        .jr-score-lo {
+            display: inline-block; padding: 0.25rem 0.7rem; border-radius: 0.6rem;
+            background: rgba(245, 158, 11, 0.18); color: #fcd34d; font-weight: 700; font-size: 1.05rem;
+            border: 1px solid rgba(245, 158, 11, 0.40);
+        }
+        .jr-copy-label {
+            font-size: 0.76rem; font-weight: 600; color: #94a3b8;
+            text-transform: uppercase; letter-spacing: 0.04em; margin: 0.55rem 0 0.15rem 0;
+        }
+        div[data-testid="stCode"] pre {
+            padding: 0.5rem 2.6rem 0.5rem 0.75rem !important;
+            font-size: 0.9rem !important;
+            white-space: pre-wrap !important;
+            word-break: break-word !important;
+        }
+        div[data-testid="stMetric"] {
+            background: rgba(148, 163, 184, 0.08);
+            border: 1px solid rgba(148, 163, 184, 0.18);
+            border-radius: 0.75rem;
+            padding: 0.6rem 0.85rem;
+        }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
 
 
 def _load_cutoff() -> int:
@@ -58,7 +112,12 @@ def _format_date(value: object) -> str:
     text = str(value or "").strip()
     if not text:
         return ""
-    return text[:10]
+    raw = text[:10]
+    try:
+        dt = datetime.strptime(raw, "%Y-%m-%d")
+        return dt.strftime("%d %b %Y")
+    except ValueError:
+        return raw
 
 
 def _tier_badge(tier: object) -> str:
@@ -137,11 +196,116 @@ def _check_password() -> bool:
     return False
 
 
+def _copy_field(label: str, value: object) -> None:
+    text = _as_text(value).strip()
+    if not text:
+        return
+    st.markdown(f"<div class='jr-copy-label'>{escape(label)}</div>", unsafe_allow_html=True)
+    st.code(text, language=None)
+
+
+def _profile_copy_view(profile: dict) -> None:
+    st.subheader("Quick Copy (tap the copy icon to paste into job forms)")
+    links = _as_mapping(profile.get("links"))
+    standard_answers = _as_mapping(profile.get("standard_answers"))
+
+    c1, c2 = st.columns(2)
+    with c1:
+        _copy_field("Full Name", profile.get("name"))
+        _copy_field("Email", profile.get("email"))
+        _copy_field("Phone", profile.get("phone"))
+    with c2:
+        _copy_field("Location", profile.get("location"))
+        _copy_field("Work Authorization", profile.get("work_authorization"))
+        years = profile.get("years_experience")
+        if years not in (None, ""):
+            _copy_field("Years of Experience", years)
+
+    l1, l2, l3 = st.columns(3)
+    with l1:
+        _copy_field("LinkedIn URL", links.get("linkedin"))
+    with l2:
+        _copy_field("GitHub URL", links.get("github"))
+    with l3:
+        _copy_field("Portfolio URL", links.get("portfolio"))
+
+    _copy_field("Professional Summary", profile.get("summary"))
+
+    skills_list = _as_list(profile.get("skills"))
+    if skills_list:
+        _copy_field("Skills (comma-separated)", ", ".join(_as_text(s) for s in skills_list if s))
+
+    titles_list = _as_list(profile.get("target_titles"))
+    if titles_list:
+        _copy_field("Target Titles", ", ".join(_as_text(t) for t in titles_list if t))
+
+    if standard_answers:
+        st.markdown("**Standard Form Answers**")
+        for key, val in standard_answers.items():
+            _copy_field(str(key).replace("_", " ").title(), val)
+
+    exp_list = _as_list(profile.get("experience"))
+    if exp_list:
+        with st.expander("Experience (click to copy bullets & dates)", expanded=False):
+            for idx, entry in enumerate(exp_list, start=1):
+                em = _as_mapping(entry)
+                title = _as_text(em.get("title")) or f"Role {idx}"
+                company = _as_text(em.get("company"))
+                st.markdown(f"**{title}**" + (f" @ {company}" if company else ""))
+                ec1, ec2 = st.columns(2)
+                with ec1:
+                    _copy_field("Company", company)
+                    _copy_field("Title", title)
+                with ec2:
+                    _copy_field("Location", em.get("location"))
+                    period = " - ".join(
+                        p for p in (_as_text(em.get("start")), _as_text(em.get("end"))) if p
+                    )
+                    _copy_field("Dates", period)
+                bullets = _as_list(em.get("bullets"))
+                if bullets:
+                    _copy_field("Bullets", "\n".join(f"- {_as_text(b)}" for b in bullets if b))
+                st.divider()
+
+    proj_list = _as_list(profile.get("projects"))
+    if proj_list:
+        with st.expander("Projects (click to copy)", expanded=False):
+            for entry in proj_list:
+                pm = _as_mapping(entry)
+                _copy_field(_as_text(pm.get("name")) or "Project", pm.get("description"))
+
+    edu_list = _as_list(profile.get("education"))
+    if edu_list:
+        with st.expander("Education (click to copy)", expanded=False):
+            for entry in edu_list:
+                ed = _as_mapping(entry)
+                ec1, ec2 = st.columns(2)
+                with ec1:
+                    _copy_field("Degree", ed.get("degree"))
+                    _copy_field("Institution", ed.get("institution"))
+                with ec2:
+                    period = _as_text(ed.get("year")) or " - ".join(
+                        p for p in (_as_text(ed.get("start")), _as_text(ed.get("end"))) if p
+                    )
+                    _copy_field("Year / Dates", period)
+                    _copy_field("Score / CGPA", ed.get("score"))
+
+    awards = _as_list(profile.get("awards"))
+    certs = _as_list(profile.get("certifications"))
+    if awards or certs:
+        with st.expander("Awards & Certifications (click to copy)", expanded=False):
+            if awards:
+                _copy_field("Awards", "\n".join(_as_text(a) for a in awards if a))
+            if certs:
+                _copy_field("Certifications", "\n".join(_as_text(c) for c in certs if c))
+
+
 def _job_card(conn, row, cutoff: int, *, allow_actions: bool = False, show_applied: bool = False) -> None:
     payload = _score_payload(row)
     score = _row_get(row, "score")
     priority = _row_get(row, "priority_score", 0)
-    tier = _tier_badge(_row_get(row, "company_tier"))
+    tier_raw = str(_row_get(row, "company_tier") or "other").strip().lower()
+    tier = _tier_badge(tier_raw)
     rating = _row_get(row, "company_rating")
     salary = _row_get(row, "salary")
     posted = _format_date(_row_get(row, "posted_at"))
@@ -151,35 +315,43 @@ def _job_card(conn, row, cutoff: int, *, allow_actions: bool = False, show_appli
     company_url = str(_row_get(row, "company_url") or "").strip()
     scorer = str(payload.get("scorer") or "")
 
+    loc_text = str(row["location"] or "Location not specified")
+    if row["remote"] and "remote" not in loc_text.lower():
+        loc_text += " (Remote)"
+
+    tier_cls = "jr-mnc" if tier_raw == "mnc" else ("jr-startup" if tier_raw == "startup" else "")
+    badges = [f"<span class='jr-badge {tier_cls}'>{escape(tier)}</span>"]
+    if rating is not None:
+        badges.append(f"<span class='jr-badge jr-star'>&#9733; {float(rating):.1f}</span>")
+    badges.append(f"<span class='jr-badge'>{escape(loc_text)}</span>")
+    if salary:
+        badges.append(f"<span class='jr-badge jr-salary'>{escape(str(salary))}</span>")
+    badges.append(f"<span class='jr-badge'>{escape(str(row['source']))}</span>")
+
     with st.container(border=True):
-        left, right = st.columns([5, 2])
+        left, right = st.columns([5, 1])
         with left:
             st.markdown(f"#### {row['title']}")
-            meta = [str(row["company"]), tier]
-            if rating is not None:
-                meta.append(f"★ {float(rating):.1f}")
-            loc_text = row["location"] or "Location not specified"
-            if row["remote"] and "remote" not in loc_text.lower():
-                loc_text += " (Remote)"
-            meta.append(loc_text)
-            if salary:
-                meta.append(str(salary))
-            st.write(" · ".join(meta))
-
-            tags = [f"source: {row['source']}"]
+            st.markdown(f"**{escape(str(row['company']))}**")
+            st.markdown("".join(badges), unsafe_allow_html=True)
+            meta_bits: list[str] = []
             if posted:
-                tags.append(f"posted: {posted}")
+                meta_bits.append(f"Posted {posted}")
             if show_applied and applied_at:
-                tags.append(f"applied: {applied_at}")
+                meta_bits.append(f"Applied {applied_at}")
             if scorer:
-                tags.append(f"scorer: {scorer}")
+                meta_bits.append(f"scorer: {scorer}")
             if priority:
-                tags.append(f"priority: {priority}")
-            st.caption(" · ".join(tags))
+                meta_bits.append(f"priority: {priority}")
+            if meta_bits:
+                st.caption(" · ".join(meta_bits))
         with right:
             if score is not None:
-                st.markdown(f"### {score}/100")
-                st.caption("above cutoff" if score >= cutoff else "below cutoff")
+                cls = "jr-score-hi" if int(score) >= cutoff else "jr-score-lo"
+                st.markdown(
+                    f"<div style='text-align:right'><span class='{cls}'>{int(score)}/100</span></div>",
+                    unsafe_allow_html=True,
+                )
             if show_applied and applied_at:
                 st.success(f"Applied {applied_at}")
 
@@ -190,29 +362,41 @@ def _job_card(conn, row, cutoff: int, *, allow_actions: bool = False, show_appli
         if missing:
             st.markdown("**Missing:** " + ", ".join(str(x) for x in missing[:10]))
         if payload.get("reason"):
-            st.write(payload["reason"])
+            st.caption(str(payload["reason"]))
         if _row_get(row, "reject_reason"):
             st.caption(f"Reason: {row['reject_reason']}")
 
-        link_parts: list[str] = []
+        link_items: list[tuple[str, str]] = []
         if apply_url:
-            link_parts.append(f"[Apply Direct]({apply_url})")
+            link_items.append(("Apply Direct", apply_url))
         if listing_url and listing_url != apply_url:
-            link_parts.append(f"[Open Listing]({listing_url})")
+            link_items.append(("Open Listing", listing_url))
         if company_url:
-            link_parts.append(f"[Company Site]({company_url})")
-        if link_parts:
-            st.markdown(" · ".join(link_parts))
+            link_items.append(("Company Site", company_url))
+
+        if link_items:
+            lcols = st.columns(len(link_items))
+            for col, (lbl, href) in zip(lcols, link_items):
+                col.link_button(lbl, href, use_container_width=True)
 
         with st.expander("Job description"):
             st.text((row["description"] or "(no description)")[:6000])
 
         if allow_actions:
-            col_a, col_b, _ = st.columns([2, 1, 3])
-            if col_a.button("Mark Applied", type="primary", key=f"apply_{row['id']}"):
+            col_a, col_b = st.columns([2, 1])
+            if col_a.button(
+                "Mark Applied",
+                type="primary",
+                key=f"apply_{row['id']}",
+                use_container_width=True,
+            ):
                 db.mark_applied(conn, int(row["id"]))
                 st.rerun()
-            if col_b.button("Skip", key=f"skip_{row['id']}"):
+            if col_b.button(
+                "Skip",
+                key=f"skip_{row['id']}",
+                use_container_width=True,
+            ):
                 db.set_status(conn, int(row["id"]), Status.SKIPPED)
                 st.rerun()
 
@@ -746,6 +930,7 @@ def _profile_editor(profile: dict) -> None:
 
 
 def main() -> None:
+    _inject_styles()
     if not _check_password():
         return
     conn = _conn()
@@ -799,9 +984,15 @@ def main() -> None:
     )
 
     with tab_pending:
+        m1, m2, m3, m4 = st.columns(4)
+        m1.metric("Pending", pending_count)
+        m2.metric("Applied", applied_count)
+        m3.metric("Skipped", counts.get(Status.SKIPPED.value, 0))
+        m4.metric("Queue", counts.get(Status.NEW.value, 0))
+
         top_l, top_r = st.columns([2, 3])
         with top_l:
-            if st.button("Scrape Jobs Now", type="primary", key="scrape_now"):
+            if st.button("Scrape Jobs Now", type="primary", key="scrape_now", use_container_width=True):
                 ok, msg = _trigger_github_scrape()
                 if ok:
                     st.success(msg)
@@ -825,6 +1016,14 @@ def main() -> None:
         )
         known_sources = sorted({str(r["source"]) for r in all_pending if r["source"]})
         location_presets = ["All", "Hyderabad", "Bengaluru", "Pune", "Noida", "Gurugram", "Remote"]
+
+        search_q = st.text_input(
+            "Search by title or company",
+            value="",
+            placeholder="e.g. Microsoft, AI Engineer, Backend...",
+            key="pending_search",
+            label_visibility="collapsed",
+        ).strip().lower()
 
         f1, f2, f3, f4, f5 = st.columns([2, 2, 2, 2, 2])
         loc_choice = f1.selectbox("Location", location_presets, key="pending_location")
@@ -852,6 +1051,13 @@ def main() -> None:
             company_tier=None if tier_choice == "All" else tier_choice.lower(),
             sort_by=sort_choice,
         )
+        if search_q:
+            rows = [
+                r
+                for r in rows
+                if search_q in str(r["title"] or "").lower()
+                or search_q in str(r["company"] or "").lower()
+            ]
         st.caption(f"{len(rows)} pending job(s) shown.")
         if not rows:
             st.info(
@@ -917,12 +1123,15 @@ def main() -> None:
         else:
             st.title("Profile")
             st.caption(
-                "Edit the details used for scoring, then click Save profile. "
-                "Changes apply on the next scoring run."
+                "Tap the copy icon on any field below while filling applications manually, "
+                "or expand Edit profile & resume to update your details."
             )
-            _resume_section(profile)
+            _profile_copy_view(profile)
             st.divider()
-            _profile_editor(profile)
+            with st.expander("Edit profile & resume", expanded=False):
+                _resume_section(profile)
+                st.divider()
+                _profile_editor(profile)
             st.divider()
             totals = db.llm_usage_totals(conn)
             st.caption(

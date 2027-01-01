@@ -70,6 +70,12 @@ def _inject_styles() -> None:
             border-radius: 0.75rem;
             padding: 0.6rem 0.85rem;
         }
+        div[data-testid="stVerticalBlockBorderWrapper"] button,
+        div[data-testid="stVerticalBlockBorderWrapper"] a[data-testid="stLinkButton"] {
+            padding: 0.3rem 0.75rem !important;
+            font-size: 0.84rem !important;
+            min-height: 2rem !important;
+        }
         </style>
         """,
         unsafe_allow_html=True,
@@ -366,36 +372,38 @@ def _job_card(conn, row, cutoff: int, *, allow_actions: bool = False, show_appli
         if _row_get(row, "reject_reason"):
             st.caption(f"Reason: {row['reject_reason']}")
 
-        link_items: list[tuple[str, str]] = []
+        link_items: list[tuple[str, str, bool]] = []
         if apply_url:
-            link_items.append(("Apply Direct", apply_url))
+            link_items.append(("Apply Direct", apply_url, True))
         if listing_url and listing_url != apply_url:
-            link_items.append(("Open Listing", listing_url))
+            link_items.append(("Open Listing", listing_url, False))
         if company_url:
-            link_items.append(("Company Site", company_url))
-
-        if link_items:
-            lcols = st.columns(len(link_items))
-            for col, (lbl, href) in zip(lcols, link_items):
-                col.link_button(lbl, href, use_container_width=True)
+            link_items.append(("Company Site", company_url, False))
 
         with st.expander("Job description"):
             st.text((row["description"] or "(no description)")[:6000])
 
+        action_cols = st.columns([1.2, 1.2, 1.2, 1.3, 0.9, 2.2])
+        idx = 0
+        for lbl, href, is_primary in link_items:
+            action_cols[idx].link_button(
+                lbl,
+                href,
+                type="primary" if is_primary else "secondary",
+            )
+            idx += 1
+
         if allow_actions:
-            col_a, col_b = st.columns([2, 1])
-            if col_a.button(
+            if action_cols[idx].button(
                 "Mark Applied",
                 type="primary",
                 key=f"apply_{row['id']}",
-                use_container_width=True,
             ):
                 db.mark_applied(conn, int(row["id"]))
                 st.rerun()
-            if col_b.button(
+            if action_cols[idx + 1].button(
                 "Skip",
                 key=f"skip_{row['id']}",
-                use_container_width=True,
             ):
                 db.set_status(conn, int(row["id"]), Status.SKIPPED)
                 st.rerun()
@@ -984,15 +992,9 @@ def main() -> None:
     )
 
     with tab_pending:
-        m1, m2, m3, m4 = st.columns(4)
-        m1.metric("Pending", pending_count)
-        m2.metric("Applied", applied_count)
-        m3.metric("Skipped", counts.get(Status.SKIPPED.value, 0))
-        m4.metric("Queue", counts.get(Status.NEW.value, 0))
-
         top_l, top_r = st.columns([2, 3])
         with top_l:
-            if st.button("Scrape Jobs Now", type="primary", key="scrape_now", use_container_width=True):
+            if st.button("Scrape Jobs Now", type="primary", key="scrape_now"):
                 ok, msg = _trigger_github_scrape()
                 if ok:
                     st.success(msg)
@@ -1016,14 +1018,6 @@ def main() -> None:
         )
         known_sources = sorted({str(r["source"]) for r in all_pending if r["source"]})
         location_presets = ["All", "Hyderabad", "Bengaluru", "Pune", "Noida", "Gurugram", "Remote"]
-
-        search_q = st.text_input(
-            "Search by title or company",
-            value="",
-            placeholder="e.g. Microsoft, AI Engineer, Backend...",
-            key="pending_search",
-            label_visibility="collapsed",
-        ).strip().lower()
 
         f1, f2, f3, f4, f5 = st.columns([2, 2, 2, 2, 2])
         loc_choice = f1.selectbox("Location", location_presets, key="pending_location")
@@ -1051,13 +1045,6 @@ def main() -> None:
             company_tier=None if tier_choice == "All" else tier_choice.lower(),
             sort_by=sort_choice,
         )
-        if search_q:
-            rows = [
-                r
-                for r in rows
-                if search_q in str(r["title"] or "").lower()
-                or search_q in str(r["company"] or "").lower()
-            ]
         st.caption(f"{len(rows)} pending job(s) shown.")
         if not rows:
             st.info(

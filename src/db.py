@@ -394,6 +394,27 @@ def bulk_update_rankings(conn: Any, updates: list[tuple[int, str, int]]) -> None
     _exec_batch(conn, statements)
 
 
+def bulk_save_scores(conn: Any, updates: list[tuple[int, int, str]]) -> None:
+    statements = [
+        (
+            "UPDATE jobs SET score = ?, score_json = ?, status = ?, reject_reason = NULL WHERE id = ?",
+            [int(score), score_json, Status.SCORED.value, int(job_id)],
+        )
+        for job_id, score, score_json in updates
+    ]
+    _exec_batch(conn, statements)
+
+
+def prune_filtered_jobs(conn: Any) -> int:
+    """Delete auto-filtered rows so they don't bloat Total jobs or repeat across runs."""
+    row = conn.execute("SELECT COUNT(*) AS c FROM jobs WHERE status = ?", (Status.FILTERED.value,)).fetchone()
+    count = int(row["c"]) if row else 0
+    if count:
+        conn.execute("DELETE FROM jobs WHERE status = ?", (Status.FILTERED.value,))
+        conn.commit()
+    return count
+
+
 def load_seen_email_hashes(conn: Any) -> set[str]:
     rows = conn.execute("SELECT email_hash FROM processed_emails").fetchall()
     return {str(row["email_hash"]) for row in rows}

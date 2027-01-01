@@ -305,6 +305,7 @@ def score_jobs(
             if rows:
                 print(f"[score] NVIDIA not available ({exc}); using offline heuristic")
     results: list[dict] = []
+    score_updates: list[tuple[int, int, str]] = []
     for row in rows:
         job = dict(row)
         result: ScoreResult | None = None
@@ -320,11 +321,19 @@ def score_jobs(
                     completion_tokens=usage.completion_tokens,
                 )
             except LLMError as exc:
-                print(f"[score] job #{row['id']} LLM error ({exc}); using heuristic")
+                err_text = str(exc)
+                if "401" in err_text or "403" in err_text or "unauthorized" in err_text.lower():
+                    print(
+                        f"[score] NVIDIA auth error ({err_text}); "
+                        "disabling LLM for remaining jobs and using offline heuristic"
+                    )
+                    client = None
+                else:
+                    print(f"[score] job #{row['id']} LLM error ({err_text}); using heuristic")
                 result = None
         if result is None:
             result = heuristic_score(job, profile, filters)
-        db.save_score(conn, row["id"], result)
+        score_updates.append((int(row["id"]), int(result.score), result.model_dump_json()))
         results.append(
             {
                 "id": row["id"],
@@ -334,5 +343,7 @@ def score_jobs(
                 "scorer": result.scorer,
             }
         )
+    if score_updates:
+        db.bulk_save_scores(conn, score_updates)
     remaining = conn.execute("SELECT COUNT(*) AS c FROM jobs WHERE status = 'new'").fetchone()["c"]
     return {"scored": len(results), "remaining_new": int(remaining), "results": results}

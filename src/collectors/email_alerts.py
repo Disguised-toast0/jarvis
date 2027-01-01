@@ -913,7 +913,10 @@ def collect_alert_emails(
     conn,
     *,
     config: ImapConfig | None = None,
+    filters: dict | None = None,
 ) -> dict[str, int]:
+    from src.pipeline import filter as filter_pipeline
+
     config = config or ImapConfig.from_env()
     if not is_configured(config):
         raise EmailCollectorError(
@@ -930,6 +933,8 @@ def collect_alert_emails(
         "duplicates": 0,
         "no_jobs": 0,
     }
+    if filters is not None:
+        stats["filtered_out"] = 0
     all_new_jobs: list[Job] = []
     processed_meta: list[tuple[str, str, str, str, str, int]] = []
     for uid, raw in messages:
@@ -951,7 +956,13 @@ def collect_alert_emails(
         stats["jobs_found"] += len(jobs)
         if not jobs:
             stats["no_jobs"] += 1
-        all_new_jobs.extend(jobs)
+        for job in jobs:
+            if filters is not None:
+                ok, _ = filter_pipeline.evaluate(job.model_dump(), filters)
+                if not ok:
+                    stats["filtered_out"] += 1
+                    continue
+            all_new_jobs.append(job)
         processed_meta.append((digest, config.mailbox, uid, subject[:300], sender[:200], len(jobs)))
 
     if all_new_jobs:

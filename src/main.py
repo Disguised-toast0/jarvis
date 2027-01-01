@@ -79,7 +79,8 @@ def _collect(conn, source: str | None = None) -> dict[str, int]:
                 totals["errors"] += 1
         else:
             try:
-                email_stats = email_alerts.collect_alert_emails(conn)
+                filters_cfg = _load_optional_yaml("filters.yaml")
+                email_stats = email_alerts.collect_alert_emails(conn, filters=filters_cfg or None)
             except email_alerts.EmailCollectorError as exc:
                 print(f"[collect] email alerts: ERROR {exc}")
                 totals["errors"] += 1
@@ -90,6 +91,7 @@ def _collect(conn, source: str | None = None) -> dict[str, int]:
                     f"[collect] email alerts: scanned={email_stats['emails_scanned']} "
                     f"new={email_stats['emails_new']} jobs={email_stats['jobs_found']} "
                     f"inserted={email_stats['inserted']} duplicates={email_stats['duplicates']} "
+                    f"filtered_out={email_stats.get('filtered_out', 0)} "
                     f"no_jobs={email_stats['no_jobs']}"
                 )
     if source == "email":
@@ -286,10 +288,18 @@ def _pending_count(conn) -> int:
     return int(counts.get(Status.SCORED.value, 0) + counts.get(Status.APPROVED.value, 0))
 
 
+def _prune_filtered(conn) -> None:
+    removed = db.prune_filtered_jobs(conn)
+    if removed:
+        print(f"[cleanup] removed {removed} old filtered job(s)")
+
+
 def cmd_run(args, conn) -> None:
+    _prune_filtered(conn)
     if args.source is not None:
         _collect(conn, source=args.source)
         cmd_filter(args, conn)
+        _prune_filtered(conn)
         cmd_score(args, conn)
         return
     target = max(1, int(getattr(args, "target", 30) or 30))
@@ -299,6 +309,7 @@ def cmd_run(args, conn) -> None:
     for fast_source in ("greenhouse", "lever", "ashby"):
         _collect(conn, source=fast_source)
     cmd_filter(args, conn)
+    _prune_filtered(conn)
     cmd_score(args, conn)
 
     # 3. Stop early once we have enough pending jobs!
@@ -314,6 +325,7 @@ def cmd_run(args, conn) -> None:
             break
         _collect(conn, source=slow_source)
         cmd_filter(args, conn)
+        _prune_filtered(conn)
         cmd_score(args, conn)
 
 

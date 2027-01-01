@@ -770,6 +770,9 @@ def main() -> None:
         col2.metric("Applied", applied_count)
         col1.metric("Filtered", counts.get(Status.FILTERED.value, 0))
         col2.metric("Skipped", counts.get(Status.SKIPPED.value, 0))
+        new_count = counts.get(Status.NEW.value, 0)
+        if new_count:
+            st.caption(f"Unfiltered / new in queue: {new_count}")
         st.divider()
         db_mode = "Turso (Cloud)" if db.using_turso() else "Local SQLite"
         st.caption(f"Database: {db_mode}")

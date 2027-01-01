@@ -212,13 +212,18 @@ def _fetch_html(url: str, *, use_stealth_fallback: bool = True) -> str:
 
     status = getattr(page, "status", 0) if page is not None else 0
     if status == 200:
-        return _html_from_page(page)
+        html = _html_from_page(page)
+        if "linkedin.com/authwall" in html[:2000]:
+            raise CollectorError("linkedin: hit authwall (rate-limited)")
+        return html
+    if status == 429:
+        raise CollectorError("linkedin: HTTP 429 rate-limited")
 
     if not use_stealth_fallback:
         raise CollectorError(f"linkedin: HTTP {status} for {url}")
 
     try:
-        page = StealthyFetcher.fetch(url, headless=True, network_idle=True)
+        page = StealthyFetcher.fetch(url, headless=True, network_idle=False, timeout=12000)
     except Exception as exc:
         raise CollectorError(f"linkedin: stealth fetch failed for {url}: {exc}") from exc
     return _html_from_page(page)

@@ -134,6 +134,7 @@ def _collect(conn, source: str | None = None) -> dict[str, int]:
     if source in (None, "linkedin", "naukri"):
         search_cfg = _load_optional_yaml("search.yaml")
         filters_cfg = _load_optional_yaml("filters.yaml")
+        linkedin_blocked = False
         for query in search_cfg.get("queries") or []:
             if not isinstance(query, dict):
                 continue
@@ -141,13 +142,13 @@ def _collect(conn, source: str | None = None) -> dict[str, int]:
             keywords_list = [str(k).strip() for k in (query.get("keywords") or []) if str(k).strip()]
             locations_list = [str(loc).strip() for loc in (query.get("locations") or []) if str(loc).strip()]
             max_pages = int(query.get("max_pages") or 1)
-            raw_delay = query.get("delay_seconds") or [2.0, 4.5]
+            raw_delay = query.get("delay_seconds") or [1.0, 2.0]
             delay_pair = (float(raw_delay[0]), float(raw_delay[-1]))
-            fetch_details = bool(query.get("fetch_details", True))
-            max_details = int(query.get("max_details_per_query") or 25)
+            fetch_details = bool(query.get("fetch_details", False))
+            max_details = int(query.get("max_details_per_query") or 0)
             for kw in keywords_list:
                 for loc in locations_list:
-                    if source in (None, "linkedin") and ("linkedin" in q_sources or source == "linkedin"):
+                    if not linkedin_blocked and source in (None, "linkedin") and ("linkedin" in q_sources or source == "linkedin"):
                         try:
                             li_jobs = linkedin_scrapling.fetch_jobs(
                                 kw,
@@ -161,6 +162,9 @@ def _collect(conn, source: str | None = None) -> dict[str, int]:
                         except greenhouse.CollectorError as exc:
                             print(f"[collect] linkedin ({kw} @ {loc}): ERROR {exc}")
                             totals["errors"] += 1
+                            if "429" in str(exc) or "authwall" in str(exc):
+                                print("[collect] linkedin: rate-limited; stopping remaining LinkedIn queries")
+                                linkedin_blocked = True
                         else:
                             res = dedupe.persist_new_jobs(conn, li_jobs)
                             totals["inserted"] += res["inserted"]
@@ -260,7 +264,20 @@ def cmd_score(args, conn) -> None:
 
 
 def cmd_run(args, conn) -> None:
-    _collect(conn, source=args.source)
+    if args.source is not None:
+        _collect(conn, source=args.source)
+        cmd_filter(args, conn)
+        cmd_score(args, conn)
+        return
+    # Fast sources first (Email + Greenhouse/Lever/Ashby), then immediately
+    # filter/score/rank so results appear in the dashboard right away.
+    for fast_source in ("email", "greenhouse", "lever", "ashby"):
+        _collect(conn, source=fast_source)
+    cmd_filter(args, conn)
+    cmd_score(args, conn)
+    # Then slower browser scrapers, followed by a final filter/score/rank pass.
+    for slow_source in ("linkedin", "naukri"):
+        _collect(conn, source=slow_source)
     cmd_filter(args, conn)
     cmd_score(args, conn)
 

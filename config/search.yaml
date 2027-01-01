@@ -1,11 +1,9 @@
 # Search queries used by Scrapling collectors (LinkedIn & Naukri).
-# Keep max_pages modest to stay fast on GitHub Actions free tier and avoid rate limits.
+# Strictly tuned to finish a full GitHub Actions run in ~2-4 minutes.
 queries:
   - keywords:
       - software engineer
-      - backend engineer
       - ai engineer
-      - full stack developer
     locations:
       - Hyderabad
       - Bengaluru
@@ -15,10 +13,10 @@ queries:
     sources:
       - linkedin
       - naukri
-    max_pages: 2
-    delay_seconds: [2.0, 4.5]
-    fetch_details: true
-    max_details_per_query: 25
+    max_pages: 1
+    delay_seconds: [1.0, 2.0]
+    fetch_details: false
+    max_details_per_query: 0
 
 # Additional MNC / Startup overrides (merged with src/pipeline/rank.py defaults
 # and config/companies.yaml entries).

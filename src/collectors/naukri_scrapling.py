@@ -210,7 +210,7 @@ def _fetch_html(url: str) -> str:
 
     last_err: Exception | None = None
     for fn in (
-        lambda: StealthyFetcher.fetch(url, headless=True, network_idle=True),
+        lambda: StealthyFetcher.fetch(url, headless=True, network_idle=False, timeout=15000),
         lambda: Fetcher.get(url, stealthy_headers=True, follow_redirects=True),
     ):
         try:

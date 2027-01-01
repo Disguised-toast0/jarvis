@@ -1,0 +1,99 @@
+# Deterministic filters applied before any AI call.
+min_score: 70
+max_age_days: 45
+allow_remote: false
+
+allowed_locations:
+  - noida
+  - greater noida
+  - gurgaon
+  - gurugram
+  - pune
+  - bengaluru
+  - bangalore
+  - hyderabad
+  - secunderabad
+
+include_title_patterns:
+  - software engineer
+  - software developer
+  - software development engineer
+  - sde
+  - developer
+  - backend
+  - back-end
+  - back end
+  - full stack
+  - full-stack
+  - fullstack
+  - ai engineer
+  - ai developer
+  - ai software
+  - ai/ml
+  - ml engineer
+  - machine learning
+  - artificial intelligence
+  - generative ai
+  - genai
+  - gen ai
+  - llm
+  - ai agent
+  - agentic
+  - ai automation
+  - ai solutions
+  - ai workflow
+  - prompt engineer
+  - forward deployed
+  - fde
+  - automation engineer
+  - automation developer
+  - web scraping
+  - web scraper
+  - crawler
+
+exclude_title_patterns:
+  - senior
+  - sr.
+  - "sr "
+  - staff
+  - principal
+  - lead
+  - architect
+  - manager
+  - director
+  - "vp"
+  - vice president
+  - chief
+  - cto
+  - head of
+  - distinguished
+  - intern
+  - internship
+  - trainee
+  - apprentice
+  - fresher
+  - sales
+  - business developer
+  - business development
+  - recruiter
+  - recruitment
+  - talent
+  - marketing
+  - designer
+  - support
+  - qa
+  - quality assurance
+  - tester
+  - sdet
+  - test engineer
+  - in test
+  - business analyst
+  - customer success
+  - "hr"
+  - human resources
+  - finance
+  - accountant
+  - consultant
+
+blocked_companies:
+  - Demo Scam Corp

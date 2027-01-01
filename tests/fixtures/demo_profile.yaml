@@ -1,0 +1,82 @@
+name: Aarav Sharma
+email: aarav.sharma@example.com
+phone: "+91 98765 43210"
+location: Bengaluru, India
+links:
+  linkedin: https://www.linkedin.com/in/demo-aarav
+  github: https://github.com/demo-aarav
+  portfolio: https://aarav.example.com
+work_authorization: Authorized to work in India
+resume_path: data/resume.pdf
+
+summary: >
+  Backend and data engineer with 3 years of experience building Python services,
+  REST APIs and batch data pipelines on AWS. Comfortable owning a service from
+  design and Docker packaging through deployment, monitoring and on-call.
+
+years_experience: 3
+
+target_titles:
+  - Backend Engineer
+  - Software Engineer
+  - Data Engineer
+  - Python Developer
+  - ML Engineer
+  - Machine Learning Engineer
+
+skills:
+  - python
+  - fastapi
+  - django
+  - sql
+  - postgresql
+  - redis
+  - docker
+  - kubernetes
+  - aws
+  - airflow
+  - kafka
+  - rest apis
+  - pytest
+  - git
+  - linux
+  - typescript
+
+experience:
+  - company: Nimbus Labs (demo)
+    title: Software Engineer
+    start: "2023-04"
+    end: present
+    bullets:
+      - Built and maintained FastAPI services handling about 2M requests per day.
+      - Designed PostgreSQL schemas and Redis caching for a billing workflow.
+      - Containerised services with Docker and deployed them to AWS ECS.
+      - Wrote pytest suites and set up CI checks that cut regression bugs.
+  - company: Brightpath Analytics (demo)
+    title: Junior Data Engineer
+    start: "2022-01"
+    end: "2023-03"
+    bullets:
+      - Built Airflow DAGs moving daily event data into a PostgreSQL warehouse.
+      - Published Kafka consumers that streamed order events into internal tools.
+
+education:
+  - degree: B.Tech in Computer Science
+    institution: Demo Institute of Technology
+    year: 2022
+
+standard_answers:
+  notice_period: "30 days"
+  expected_salary: "Negotiable, based on role and total compensation"
+  work_mode: "Open to hybrid or remote within India"
+  why_this_role: >
+    I enjoy owning backend and data services end to end, and I want to work on
+    problems where reliability and clean APIs matter. My experience with Python,
+    FastAPI, SQL and AWS maps directly to the roles I am targeting.
+
+never_answer:
+  - demographic
+  - disability
+  - veteran
+  - criminal
+  - salary_negotiation

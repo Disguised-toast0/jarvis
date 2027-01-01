@@ -1,0 +1,120 @@
+name: Piyush Koundal
+email: piyushk2325@gmail.com
+phone: +91 9667445468
+location: Ghaziabad, India
+links:
+  linkedin: https://www.linkedin.com/in/piyush-koundal-649471203/
+  github: https://github.com/Disguised-toast0
+  portfolio: https://piyushkk.pages.dev/
+work_authorization: Authorized to work in India
+resume_path: data/resume.pdf
+summary: Software engineer with 1+ year of full-time experience (plus a 4-month internship) building web automation, backend services and AI-agent workflows. At GlobalLogic, builds production JavaScript/Node.js web crawlers with Puppeteer across 140+ partner sites, automates crawler triage, test-case generation and pre-review with Python and SQL AI-agent workflows, and builds monitoring dashboards. Hands-on with REST APIs, JWT, MongoDB, React/Next.js, TypeScript and OpenAI API tool calling. Based in Ghaziabad and open to roles in Noida, Gurugram, Pune and Bengaluru.
+years_experience: 1.1
+target_titles:
+- Software Engineer
+- Software Developer
+- Software Development Engineer
+- Backend Engineer
+- Backend Developer
+- Full Stack Developer
+- Full Stack Engineer
+- AI Engineer
+- AI Developer
+- AI Software Engineer
+- Generative AI Engineer
+- GenAI Engineer
+- Forward Deployed Engineer
+- AI Solutions Engineer
+- AI Automation Engineer
+- Automation Engineer
+- ML Engineer
+- Machine Learning Engineer
+- Web Scraping Engineer
+skills:
+- javascript
+- typescript
+- node.js
+- python
+- sql
+- mongodb
+- express.js
+- react
+- next.js
+- tailwind css
+- rest apis
+- jwt
+- ai agents
+- prompt engineering
+- tool calling
+- mcp
+- openai api
+- generative ai
+- puppeteer
+- web scraping
+- git
+- linux
+- chrome devtools
+- go
+- fastapi
+- postgresql
+- mysql
+experience:
+- company: Hitachi Digital
+  title: Associate Software Engineer
+  location: Gurugram, India
+  start: 2025-11
+  end: present
+  bullets:
+  - Build and maintain production web crawlers in JavaScript/Node.js with Puppeteer across 140+ partner sites, delivering 290+ changes and 9 new integrations.
+  - Automate crawler triage, test-case generation and pre-review with AI-agent workflows in Python and SQL, cutting time on these tasks by up to 75%.
+  - Built JavaScript/SQL monitoring dashboards that reduced investigation time by up to 80%.
+  - Fixed a year-old production bug affecting 100% of error cases.
+  - Received the Quarterly Award and Monthly Award.
+- company: Pregrad
+  title: Software Development Intern
+  location: Noida, India
+  start: 2024-04
+  end: 2024-07
+  bullets:
+  - Built the Game Jam and Onboarding Portal with REST APIs, JWT authentication and MongoDB.
+  - Improved API response latency from 8.4s to 1.9s.
+  - Developed the interface with React, Next.js, TypeScript and Tailwind CSS.
+projects:
+- name: AI Discord Code Bot
+  description: Discord bot built with Node.js, Discord.js and the OpenAI API.
+- name: BookVerse
+  description: Full-stack e-commerce application.
+education:
+- degree: B.Tech in Computer Science (Artificial Intelligence)
+  institution: ABES Institute of Technology, Ghaziabad
+  start: '2021'
+  end: '2025'
+  score: CGPA 7.5/10
+- degree: Class XII
+  institution: DAV Public School, Noida
+  year: '2021'
+  score: 84%
+- degree: Class X
+  institution: DAV Public School, Noida
+  year: '2019'
+  score: 88.6%
+awards:
+- Quarterly Award, GlobalLogic
+- Monthly Award, GlobalLogic
+certifications:
+- Generative AI for Software Development, IBM
+- Full AI Adoption Course, GlobalLogic
+standard_answers:
+  notice_period: 30 days
+  expected_salary: 6-7 LPA+ (negotiable depending on role and total compensation)
+  work_mode: Open to on-site or hybrid roles in Noida, Gurugram, Pune or Bengaluru
+  why_this_role: I enjoy building backend services and automation that make systems more reliable and teams faster. My work on production crawlers, AI-agent workflows and monitoring dashboards maps directly to software engineering and AI engineering roles.
+  current_ctc: 4 lpa
+never_answer:
+- demographic
+- disability
+- veteran
+- criminal
+- salary_negotiation
+question_answers:
+  Experience delivering features in agile teams.: 'Yes'

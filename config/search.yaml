@@ -1,0 +1,49 @@
+# Search queries used by Scrapling collectors (LinkedIn & Naukri).
+# Keep max_pages modest to stay fast on GitHub Actions free tier and avoid rate limits.
+queries:
+  - keywords:
+      - software engineer
+      - backend engineer
+      - ai engineer
+      - full stack developer
+    locations:
+      - Hyderabad
+      - Bengaluru
+      - Pune
+      - Noida
+      - Gurugram
+    sources:
+      - linkedin
+      - naukri
+    max_pages: 2
+    delay_seconds: [2.0, 4.5]
+    fetch_details: true
+    max_details_per_query: 25
+
+# Additional MNC / Startup overrides (merged with src/pipeline/rank.py defaults
+# and config/companies.yaml entries).
+mnc_companies:
+  - Microsoft
+  - Google
+  - Amazon
+  - Adobe
+  - Salesforce
+  - Oracle
+  - Qualcomm
+  - Nvidia
+  - Uber
+  - Atlassian
+  - Goldman Sachs
+  - JPMorgan
+  - ServiceNow
+  - Intuit
+  - PayPal
+
+startup_companies:
+  - Groww
+  - Zepto
+  - Razorpay
+  - Cred
+  - Meesho
+  - Postman
+  - BrowserStack

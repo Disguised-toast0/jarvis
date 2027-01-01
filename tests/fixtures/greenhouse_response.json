@@ -1,0 +1,20 @@
+{
+  "jobs": [
+    {
+      "id": 12345,
+      "title": "Backend Engineer (Python)",
+      "absolute_url": "https://boards.greenhouse.io/acme/jobs/12345",
+      "updated_at": "2026-12-20T10:30:00-05:00",
+      "location": {"name": "Remote - India"},
+      "content": "&lt;div class=&quot;content-intro&quot;&gt;&lt;p&gt;We need &lt;strong&gt;Python&lt;/strong&gt; and FastAPI.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;SQL&lt;/li&gt;&lt;li&gt;Docker &amp;amp; AWS&lt;/li&gt;&lt;/ul&gt;&lt;/div&gt;"
+    },
+    {
+      "id": 67890,
+      "title": "Account Executive",
+      "absolute_url": "https://boards.greenhouse.io/acme/jobs/67890",
+      "first_published": "2026-11-01T08:00:00-05:00",
+      "location": {"name": "New York, NY"},
+      "content": "&lt;p&gt;Sell things.&lt;/p&gt;"
+    }
+  ]
+}

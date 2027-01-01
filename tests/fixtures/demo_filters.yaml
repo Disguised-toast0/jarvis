@@ -1,0 +1,40 @@
+min_score: 70
+max_age_days: 45
+allow_remote: true
+
+allowed_locations:
+  - bengaluru
+  - bangalore
+  - hyderabad
+  - pune
+  - mumbai
+  - gurugram
+  - gurgaon
+  - chennai
+  - remote
+  - india
+
+include_title_patterns:
+  - engineer
+  - developer
+  - data scientist
+  - software
+  - backend
+  - ml
+
+exclude_title_patterns:
+  - intern
+  - internship
+  - manager
+  - director
+  - vp
+  - principal
+  - staff
+  - "lead "
+  - sales
+  - recruiter
+  - designer
+  - marketing
+
+blocked_companies:
+  - Demo Scam Corp

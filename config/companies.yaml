@@ -1,0 +1,115 @@
+# Company career boards watched by the greenhouse collector.
+# token is the last path segment of the board URL, e.g.
+# https://boards.greenhouse.io/stripe -> token: stripe
+# Verified live Greenhouse tokens only. MNCs first, then startups.
+companies:
+  - name: Stripe
+    source: greenhouse
+    token: stripe
+    tier: mnc
+    limit: 80
+  - name: MongoDB
+    source: greenhouse
+    token: mongodb
+    tier: mnc
+    limit: 100
+  - name: Datadog
+    source: greenhouse
+    token: datadog
+    tier: mnc
+    limit: 60
+  - name: Databricks
+    source: greenhouse
+    token: databricks
+    tier: mnc
+    limit: 60
+  - name: Cloudflare
+    source: greenhouse
+    token: cloudflare
+    tier: mnc
+    limit: 60
+  - name: Twilio
+    source: greenhouse
+    token: twilio
+    tier: mnc
+    limit: 60
+  - name: Airbnb
+    source: greenhouse
+    token: airbnb
+    tier: mnc
+    limit: 40
+  - name: Pinterest
+    source: greenhouse
+    token: pinterest
+    tier: mnc
+    limit: 40
+  - name: Dropbox
+    source: greenhouse
+    token: dropbox
+    tier: mnc
+    limit: 40
+  - name: Robinhood
+    source: greenhouse
+    token: robinhood
+    tier: mnc
+    limit: 40
+  - name: Coinbase
+    source: greenhouse
+    token: coinbase
+    tier: mnc
+    limit: 40
+  - name: Instacart
+    source: greenhouse
+    token: instacart
+    tier: mnc
+    limit: 40
+  - name: Lyft
+    source: greenhouse
+    token: lyft
+    tier: mnc
+    limit: 40
+  - name: GitLab
+    source: greenhouse
+    token: gitlab
+    tier: mnc
+    limit: 60
+  - name: Figma
+    source: greenhouse
+    token: figma
+    tier: mnc
+    limit: 40
+  - name: Reddit
+    source: greenhouse
+    token: reddit
+    tier: mnc
+    limit: 40
+  - name: Discord
+    source: greenhouse
+    token: discord
+    tier: mnc
+    limit: 40
+  - name: Anthropic
+    source: greenhouse
+    token: anthropic
+    tier: mnc
+    limit: 40
+  - name: Vercel
+    source: greenhouse
+    token: vercel
+    tier: mnc
+    limit: 40
+  - name: Scale AI
+    source: greenhouse
+    token: scaleai
+    tier: mnc
+    limit: 40
+  - name: Airtable
+    source: greenhouse
+    token: airtable
+    tier: mnc
+    limit: 40
+  - name: Groww
+    source: greenhouse
+    token: groww
+    tier: startup
+    limit: 60

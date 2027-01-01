@@ -101,11 +101,22 @@ def _inject_styles() -> None:
         /* Tighter, cleaner vertical rhythm inside job cards */
         div[data-testid="stVerticalBlockBorderWrapper"] {
             border-radius: 0.85rem !important;
-            padding: 0.9rem 1.05rem !important;
-            margin-bottom: 0.35rem !important;
+            padding: 1.2rem 1.25rem !important;
+            margin-bottom: 0.6rem !important;
         }
         div[data-testid="stVerticalBlockBorderWrapper"] [data-testid="stVerticalBlock"] {
-            gap: 0.45rem !important;
+            gap: 0.65rem !important;
+        }
+        .jr-snippet {
+            font-size: 0.86rem;
+            color: #9ca3af;
+            line-height: 1.5;
+            margin: 0.35rem 0 0.1rem 0;
+        }
+        .jr-gap {
+            font-size: 0.8rem;
+            color: #71717a;
+            margin: 0.05rem 0 0.15rem 0;
         }
         .jr-card-head {
             display: flex;
@@ -457,8 +468,18 @@ def _job_card(conn, row, cutoff: int, *, allow_actions: bool = False, show_appli
     if company_url:
         link_items.append(("Company", company_url))
 
+    missing = [str(x) for x in (payload.get("missing_skills") or []) if x][:5]
+    snippet = ""
+    if description:
+        cleaned = " ".join(description.split())
+        snippet = cleaned[:190].rstrip() + ("…" if len(cleaned) > 190 else "")
+
     with st.container(border=True):
         st.markdown(header_html, unsafe_allow_html=True)
+        if snippet:
+            st.markdown(f"<div class='jr-snippet'>{escape(snippet)}</div>", unsafe_allow_html=True)
+        if missing:
+            st.markdown(f"<div class='jr-gap'>Gap: {escape(', '.join(missing))}</div>", unsafe_allow_html=True)
         if _row_get(row, "reject_reason"):
             st.caption(f"Reason: {row['reject_reason']}")
         if description:

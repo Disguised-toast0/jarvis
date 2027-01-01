@@ -142,22 +142,55 @@ class _TursoCursor:
 
 
 class TursoConnection:
-    """Thin synchronous wrapper around libsql-client matching our sqlite3 usage."""
+    """Thin synchronous wrapper around libsql-client with automatic reconnect/retry."""
 
     def __init__(self, url: str, auth_token: str | None = None) -> None:
         import libsql_client  # type: ignore[import-not-found]
 
+        self._url = url
+        self._auth_token = auth_token
+        self._libsql = libsql_client
         self._client = libsql_client.create_client_sync(url=url, auth_token=auth_token)
 
+    def _reconnect(self) -> None:
+        try:
+            self._client.close()
+        except Exception:
+            pass
+        self._client = self._libsql.create_client_sync(
+            url=self._url, auth_token=self._auth_token
+        )
+
     def execute(self, sql: str, params: Iterable[Any] | None = None) -> _TursoCursor:
+        import time
+
         args = list(params) if params is not None else []
-        return _TursoCursor(self._client.execute(sql, args))
+        last_exc: Exception | None = None
+        for attempt in range(3):
+            try:
+                return _TursoCursor(self._client.execute(sql, args))
+            except Exception as exc:
+                last_exc = exc
+                name = type(exc).__name__
+                msg = str(exc).lower()
+                transient = name in {
+                    "ServerDisconnectedError",
+                    "ClientConnectorError",
+                    "ClientOSError",
+                    "TimeoutError",
+                    "ConnectionResetError",
+                } or "server disconnected" in msg or "connection reset" in msg
+                if not transient or attempt == 2:
+                    raise
+                time.sleep(0.5 * (attempt + 1))
+                self._reconnect()
+        raise last_exc  # pragma: no cover
 
     def executescript(self, script: str) -> None:
         for statement in script.split(";"):
             cleaned = statement.strip()
             if cleaned:
-                self._client.execute(cleaned)
+                self.execute(cleaned)
 
     def commit(self) -> None:
         return None

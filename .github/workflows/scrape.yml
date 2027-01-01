@@ -33,10 +33,13 @@ jobs:
       TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
       TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
       NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+      NVIDIA_MODEL: ${{ secrets.NVIDIA_MODEL }}
+      NVIDIA_BASE_URL: ${{ secrets.NVIDIA_BASE_URL }}
       ALERT_IMAP_HOST: ${{ secrets.ALERT_IMAP_HOST }}
       ALERT_IMAP_USER: ${{ secrets.ALERT_IMAP_USER }}
       ALERT_IMAP_PASSWORD: ${{ secrets.ALERT_IMAP_PASSWORD }}
-      ALERT_IMAP_MAILBOX: ${{ secrets.ALERT_IMAP_MAILBOX }}
+      ALERT_MAILBOX: ${{ secrets.ALERT_MAILBOX }}
+      ALERT_IMAP_SENDERS: ${{ secrets.ALERT_IMAP_SENDERS }}
 
     steps:
       - name: Checkout repository

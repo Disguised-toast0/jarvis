@@ -70,11 +70,71 @@ def _inject_styles() -> None:
             border-radius: 0.75rem;
             padding: 0.6rem 0.85rem;
         }
-        div[data-testid="stVerticalBlockBorderWrapper"] button,
-        div[data-testid="stVerticalBlockBorderWrapper"] a[data-testid="stLinkButton"] {
-            padding: 0.3rem 0.75rem !important;
-            font-size: 0.84rem !important;
-            min-height: 2rem !important;
+        /* Tighter, cleaner vertical rhythm inside job cards */
+        div[data-testid="stVerticalBlockBorderWrapper"] {
+            border-radius: 0.85rem !important;
+            padding: 0.9rem 1.05rem !important;
+            margin-bottom: 0.35rem !important;
+        }
+        div[data-testid="stVerticalBlockBorderWrapper"] [data-testid="stVerticalBlock"] {
+            gap: 0.45rem !important;
+        }
+        .jr-card-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 0.75rem;
+            margin-bottom: 0.35rem;
+        }
+        .jr-title {
+            font-size: 1.08rem;
+            font-weight: 700;
+            color: #f8fafc;
+            line-height: 1.3;
+            margin: 0;
+        }
+        .jr-sub {
+            font-size: 0.88rem;
+            color: #cbd5e1;
+            margin: 0.15rem 0 0.35rem 0;
+            line-height: 1.35;
+        }
+        .jr-sub .jr-dot { color: #64748b; margin: 0 0.3rem; }
+        .jr-sub .jr-muted { color: #94a3b8; font-size: 0.82rem; }
+        .jr-badges { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-top: 0.25rem; }
+        .jr-badge {
+            display: inline-block;
+            padding: 0.14rem 0.55rem;
+            border-radius: 999px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            background: rgba(148, 163, 184, 0.14);
+            color: #e2e8f0;
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            margin: 0;
+        }
+        .jr-skills {
+            font-size: 0.82rem;
+            color: #cbd5e1;
+            line-height: 1.45;
+            margin: 0.25rem 0 0.15rem 0;
+        }
+        .jr-skill-ok { color: #86efac; font-weight: 600; }
+        .jr-skill-miss { color: #94a3b8; }
+        .jr-right {
+            text-align: right;
+            flex-shrink: 0;
+        }
+        .jr-applied-pill {
+            display: inline-block;
+            margin-top: 0.3rem;
+            padding: 0.12rem 0.5rem;
+            border-radius: 999px;
+            font-size: 0.72rem;
+            font-weight: 600;
+            background: rgba(16, 185, 129, 0.16);
+            color: #6ee7b7;
+            border: 1px solid rgba(16, 185, 129, 0.38);
         }
         </style>
         """,
@@ -309,7 +369,6 @@ def _profile_copy_view(profile: dict) -> None:
 def _job_card(conn, row, cutoff: int, *, allow_actions: bool = False, show_applied: bool = False) -> None:
     payload = _score_payload(row)
     score = _row_get(row, "score")
-    priority = _row_get(row, "priority_score", 0)
     tier_raw = str(_row_get(row, "company_tier") or "other").strip().lower()
     tier = _tier_badge(tier_raw)
     rating = _row_get(row, "company_rating")
@@ -319,94 +378,89 @@ def _job_card(conn, row, cutoff: int, *, allow_actions: bool = False, show_appli
     apply_url = str(_row_get(row, "apply_url") or _row_get(row, "url") or "").strip()
     listing_url = str(_row_get(row, "url") or "").strip()
     company_url = str(_row_get(row, "company_url") or "").strip()
-    scorer = str(payload.get("scorer") or "")
+    description = str(_row_get(row, "description") or "").strip()
 
-    loc_text = str(row["location"] or "Location not specified")
+    loc_text = str(row["location"] or "").strip()
     if row["remote"] and "remote" not in loc_text.lower():
-        loc_text += " (Remote)"
+        loc_text = f"{loc_text} (Remote)" if loc_text else "Remote"
 
     tier_cls = "jr-mnc" if tier_raw == "mnc" else ("jr-startup" if tier_raw == "startup" else "")
     badges = [f"<span class='jr-badge {tier_cls}'>{escape(tier)}</span>"]
     if rating is not None:
         badges.append(f"<span class='jr-badge jr-star'>&#9733; {float(rating):.1f}</span>")
-    badges.append(f"<span class='jr-badge'>{escape(loc_text)}</span>")
+    if loc_text:
+        badges.append(f"<span class='jr-badge'>{escape(loc_text)}</span>")
     if salary:
         badges.append(f"<span class='jr-badge jr-salary'>{escape(str(salary))}</span>")
-    badges.append(f"<span class='jr-badge'>{escape(str(row['source']))}</span>")
+
+    sub_parts = [f"<strong>{escape(str(row['company']))}</strong>"]
+    if row["source"]:
+        sub_parts.append(f"<span class='jr-muted'>{escape(str(row['source']))}</span>")
+    if posted:
+        sub_parts.append(f"<span class='jr-muted'>Posted {escape(posted)}</span>")
+
+    right_html = ""
+    if score is not None:
+        cls = "jr-score-hi" if int(score) >= cutoff else "jr-score-lo"
+        right_html += f"<div class='{cls}'>{int(score)}/100</div>"
+    if show_applied and applied_at:
+        right_html += f"<div class='jr-applied-pill'>Applied {escape(applied_at)}</div>"
+
+    header_html = (
+        "<div class='jr-card-head'>"
+        "<div>"
+        f"<div class='jr-title'>{escape(str(row['title']))}</div>"
+        f"<div class='jr-sub'>{'<span class=\"jr-dot\">&middot;</span>'.join(sub_parts)}</div>"
+        f"<div class='jr-badges'>{''.join(badges)}</div>"
+        "</div>"
+        f"<div class='jr-right'>{right_html}</div>"
+        "</div>"
+    )
+
+    matched = [str(x) for x in (payload.get("matched_skills") or []) if x][:8]
+    missing = [str(x) for x in (payload.get("missing_skills") or []) if x][:5]
+    skills_bits: list[str] = []
+    if matched:
+        skills_bits.append(f"<span class='jr-skill-ok'>Match:</span> {escape(', '.join(matched))}")
+    if missing:
+        skills_bits.append(f"<span class='jr-skill-miss'>Missing: {escape(', '.join(missing))}</span>")
 
     with st.container(border=True):
-        left, right = st.columns([5, 1])
-        with left:
-            st.markdown(f"#### {row['title']}")
-            st.markdown(f"**{escape(str(row['company']))}**")
-            st.markdown("".join(badges), unsafe_allow_html=True)
-            meta_bits: list[str] = []
-            if posted:
-                meta_bits.append(f"Posted {posted}")
-            if show_applied and applied_at:
-                meta_bits.append(f"Applied {applied_at}")
-            if scorer:
-                meta_bits.append(f"scorer: {scorer}")
-            if priority:
-                meta_bits.append(f"priority: {priority}")
-            if meta_bits:
-                st.caption(" · ".join(meta_bits))
-        with right:
-            if score is not None:
-                cls = "jr-score-hi" if int(score) >= cutoff else "jr-score-lo"
-                st.markdown(
-                    f"<div style='text-align:right'><span class='{cls}'>{int(score)}/100</span></div>",
-                    unsafe_allow_html=True,
-                )
-            if show_applied and applied_at:
-                st.success(f"Applied {applied_at}")
-
-        matched = payload.get("matched_skills") or []
-        missing = payload.get("missing_skills") or []
-        if matched:
-            st.markdown("**Matched:** " + ", ".join(str(x) for x in matched[:12]))
-        if missing:
-            st.markdown("**Missing:** " + ", ".join(str(x) for x in missing[:10]))
-        if payload.get("reason"):
-            st.caption(str(payload["reason"]))
+        st.markdown(header_html, unsafe_allow_html=True)
+        if skills_bits:
+            st.markdown(f"<div class='jr-skills'>{' &nbsp;&middot;&nbsp; '.join(skills_bits)}</div>", unsafe_allow_html=True)
         if _row_get(row, "reject_reason"):
             st.caption(f"Reason: {row['reject_reason']}")
+        if description:
+            with st.expander("Description", expanded=False):
+                st.text(description[:6000])
 
-        link_items: list[tuple[str, str, bool]] = []
+        buttons: list[tuple[str, str, str, bool]] = []
         if apply_url:
-            link_items.append(("Apply Direct", apply_url, True))
-        if listing_url and listing_url != apply_url:
-            link_items.append(("Open Listing", listing_url, False))
-        if company_url:
-            link_items.append(("Company Site", company_url, False))
-
-        with st.expander("Job description"):
-            st.text((row["description"] or "(no description)")[:6000])
-
-        action_cols = st.columns([1.2, 1.2, 1.2, 1.3, 0.9, 2.2])
-        idx = 0
-        for lbl, href, is_primary in link_items:
-            action_cols[idx].link_button(
-                lbl,
-                href,
-                type="primary" if is_primary else "secondary",
-            )
-            idx += 1
-
+            buttons.append(("link", "Apply Direct", apply_url, True))
         if allow_actions:
-            if action_cols[idx].button(
-                "Mark Applied",
-                type="primary",
-                key=f"apply_{row['id']}",
-            ):
-                db.mark_applied(conn, int(row["id"]))
-                st.rerun()
-            if action_cols[idx + 1].button(
-                "Skip",
-                key=f"skip_{row['id']}",
-            ):
-                db.set_status(conn, int(row["id"]), Status.SKIPPED)
-                st.rerun()
+            buttons.append(("apply", "Mark Applied", "", True))
+        if listing_url and listing_url != apply_url:
+            buttons.append(("link", "Listing", listing_url, False))
+        if company_url:
+            buttons.append(("link", "Company", company_url, False))
+        if allow_actions:
+            buttons.append(("skip", "Skip", "", False))
+
+        if buttons:
+            cols = st.columns(len(buttons), gap="small")
+            for col, (kind, label, href, is_primary) in zip(cols, buttons):
+                btn_type = "primary" if is_primary else "secondary"
+                if kind == "link":
+                    col.link_button(label, href, type=btn_type, use_container_width=True)
+                elif kind == "apply":
+                    if col.button(label, type=btn_type, key=f"apply_{row['id']}", use_container_width=True):
+                        db.mark_applied(conn, int(row["id"]))
+                        st.rerun()
+                elif kind == "skip":
+                    if col.button(label, type=btn_type, key=f"skip_{row['id']}", use_container_width=True):
+                        db.set_status(conn, int(row["id"]), Status.SKIPPED)
+                        st.rerun()
 
 
 def _pkey(nonce: int, name: str) -> str:
